@@ -1,0 +1,72 @@
+1
+00:00:00,000 --> 00:00:11,028
+Hello! This is Muadh Lost and Found, an app with a smart assistant that helps students’ belongings get home every day.
+
+2
+00:00:11,028 --> 00:00:16,984
+By Muadh bin Nawaf Al-Ghamdi, Class 3/A.
+
+3
+00:00:16,984 --> 00:00:24,220
+Every screen has a smart assistant button, powered by Google’s Gemini AI.
+
+4
+00:00:24,220 --> 00:00:32,360
+We ask, for example, “What is missing today?”, and it answers from the app’s data.
+
+5
+00:00:32,360 --> 00:00:40,364
+Its rules: answer only from the app’s data, never invent, and reply in the question’s language.
+
+6
+00:00:40,364 --> 00:00:49,464
+It refuses other topics, a parent can only ask about their own children, and the key is hidden on the server.
+
+7
+00:00:49,464 --> 00:00:57,780
+Tests: the Ahmed family asked about Lina from another family, and it said there is no such student.
+
+8
+00:00:57,780 --> 00:01:04,488
+It refused a question about France’s capital, and did not invent an answer about an unrecorded watch.
+
+9
+00:01:04,488 --> 00:01:12,772
+It answered an English question in Arabic, so we fixed the server; now it answers in English.
+
+10
+00:01:12,772 --> 00:01:18,752
+We choose our role, then type a 4-digit PIN.
+
+11
+00:01:18,752 --> 00:01:24,804
+In the morning, the parent picks today’s items and sends the list to school.
+
+12
+00:01:24,804 --> 00:01:31,296
+The entry teacher, then the exit teacher, tick every item that is there.
+
+13
+00:01:31,296 --> 00:01:36,148
+Any item left unticked becomes missing.
+
+14
+00:01:36,148 --> 00:01:45,680
+The item journey shows where each item is: green is done, yellow is waiting, red is missing.
+
+15
+00:01:45,680 --> 00:01:53,076
+The Lost and Found page shows what went missing and where, and parents claim what teachers found.
+
+16
+00:01:53,076 --> 00:01:57,400
+The teacher dashboard shows today’s numbers.
+
+17
+00:01:57,400 --> 00:02:02,348
+And the whole app works in Arabic and English.
+
+18
+00:02:02,348 --> 00:02:10,272
+Thank you for listening. All rights reserved: Muadh bin Nawaf Al-Ghamdi.
+
