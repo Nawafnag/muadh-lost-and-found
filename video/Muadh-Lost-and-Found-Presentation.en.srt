@@ -67,6 +67,30 @@ The teacher dashboard shows today’s numbers.
 And the whole app works in Arabic and English.
 
 18
-00:02:02,348 --> 00:02:10,272
+00:02:02,348 --> 00:02:08,856
+The judges asked us to explain five things, so we built them into the app.
+
+19
+00:02:08,856 --> 00:02:16,180
+Every checkpoint saves its time, so we know when and where an item was last confirmed.
+
+20
+00:02:16,180 --> 00:02:23,720
+The weight is an estimate from the book weights; a parent can type the real one from a scale.
+
+21
+00:02:23,720 --> 00:02:30,372
+The teacher types homework into the app, with its source and update time.
+
+22
+00:02:30,372 --> 00:02:36,520
+The microphone only works after a tap, and only the text is sent.
+
+23
+00:02:36,520 --> 00:02:43,676
+We tested it in five dialects and with voice-typing mistakes, and it understood them all.
+
+24
+00:02:43,755 --> 00:02:51,679
 Thank you for listening. All rights reserved: Muadh bin Nawaf Al-Ghamdi.
 
