@@ -51,6 +51,7 @@ const ACCESS = {
   dashboard: ['entry', 'exit', 'admin'],
   lostFound: ['parent', 'entry', 'exit', 'admin'],
   day: ['parent', 'entry', 'exit', 'admin'],
+  school: ['parent', 'entry', 'exit', 'admin'], homework: ['entry', 'exit', 'admin'], timetable: ['admin'],
   admin: ['admin'], families: ['admin'], pins: ['admin'],
   students: ['admin'], items: ['admin'], settings: ['admin'],
 };
@@ -135,6 +136,45 @@ function itemProgress(record) {
   return answers;
 }
 
+// "7:10" in the current language
+function formatTime(milliseconds) {
+  return new Intl.DateTimeFormat(dateLocale(), dateOptions({ hour: 'numeric', minute: '2-digit' }))
+    .format(new Date(milliseconds));
+}
+
+// Weekday name: 0 = Sunday ... 6 = Saturday (4 January 2026 was a Sunday)
+function weekdayName(day) {
+  return new Intl.DateTimeFormat(dateLocale(), dateOptions({ weekday: 'long' })).format(new Date(2026, 0, 4 + day));
+}
+const SCHOOL_DAYS = [0, 1, 2, 3, 4]; // Sunday to Thursday
+
+function weekdayOf(dateKey) {
+  const parts = dateKey.split('-').map(Number);
+  return new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+}
+
+// 1250 grams -> "1.25 kg" / "1.25 كجم"
+function kgText(grams) {
+  return t('kg', { n: (Math.round(grams / 10) / 100).toLocaleString('en-US') });
+}
+
+function subjectName(subject) { return pickText(subject.ar, subject.en); }
+
+// The bag weight, worked out from the weights the school typed in (NOT a sensor).
+// Gives back every part, so the screen can show how it was counted.
+function estimateBag(student, weekday, itemIds) {
+  const parts = [{ icon: '🎒', name: t('emptyBag'), grams: Store.getBagGrams() }];
+  Store.getTimetable(student.className, weekday).forEach(function (id) {
+    const subject = Store.getSubject(id);
+    if (subject && subject.grams) parts.push({ icon: subject.icon, name: subjectName(subject), grams: subject.grams });
+  });
+  (itemIds || []).forEach(function (id) {
+    const item = findItem(id);
+    if (item.grams) parts.push({ icon: item.icon || '🏷️', name: itemName(item), grams: item.grams });
+  });
+  return { parts: parts, total: parts.reduce((sum, p) => sum + p.grams, 0) };
+}
+
 function isMissing(record) {
   return itemProgress(record).includes('missing') && !record.recovered;
 }
@@ -208,6 +248,8 @@ function trackHtml(record) {
     html += '<li class="track-step ' + answer + '">' +
       '<span class="dot" aria-hidden="true">' + icons[answer] + '</span>' +
       '<span class="track-label"><span aria-hidden="true">' + step.icon + '</span> ' + t(step.label) + '</span>' +
+      (answer !== 'future' && record.times && record.times[step.key]
+        ? '<span class="track-time">' + formatTime(record.times[step.key]) + '</span>' : '') +
       '<span class="sr-only">' + t(words[answer]) + '</span></li>';
   });
   return html + '</ol>';
@@ -310,6 +352,8 @@ Screens.home = function () {
     menuButton('lostFound', '🔎', 'lostFound') +
     (isStaff() ? menuButton('dashboard', '📊', 'dashboard') : '') +
     menuButton('day', '📅', 'history') +
+    menuButton('school', '📚', 'schoolDay') +
+    (isStaff() ? menuButton('homework', '📝', 'homeworkTitle') : '') +
     '</div>';
   return html;
 };
@@ -377,6 +421,8 @@ Screens.admin = function () {
     menuButton('pins', '🔑', 'staffPins') +
     menuButton('students', '🧒', 'students') +
     menuButton('items', '🎒', 'items') +
+    menuButton('timetable', '🗓️', 'timetableTitle') +
+    menuButton('homework', '📝', 'homeworkTitle') +
     menuButton('dashboard', '📊', 'dashboard') +
     menuButton('settings', '⚙️', 'settings') +
     '</div>' +
@@ -459,6 +505,7 @@ Screens.parent = function () {
       '<button class="btn btn-sun" onclick="go(\'morning\', {sid: \'' + s.id + '\'})">☀️ ' + t('morning') + '</button>' +
       '<button class="btn btn-primary" onclick="go(\'check\', {step: \'home\', sid: \'' + s.id + '\'})">🏡 ' + t('afternoon') + '</button>' +
       '<button class="btn btn-light" onclick="go(\'day\', {sid: \'' + s.id + '\'})">📋 ' + t('todayTrack') + '</button>' +
+      '<button class="btn btn-light" onclick="go(\'school\', {sid: \'' + s.id + '\'})">📚 ' + t('schoolDay') + '</button>' +
       '</div></article>';
   });
   return html + '</div>';
@@ -647,7 +694,11 @@ Screens.lostFound = function () {
         ' · ' + formatDate(m.date) + '</span></div></div>' +
         '<div class="badges">' +
         badge('red', '❌', t('missingAt', { step: t(STEPS[m.missingIndex].label) })) +
-        badge('grey', '👀', t('lastSeen', { step: t(STEPS[m.lastIndex].label) })) + '</div>' +
+        badge('grey', '👀', t('lastSeen', { step: t(STEPS[m.lastIndex].label) }) +
+          (m.lastTime ? ' · ' + formatTime(m.lastTime) : '')) + '</div>' +
+        '<p class="hint look-here">🧭 ' + esc(t('lookHere' + m.missingIndex)) + '</p>' +
+        m.matches.map(p => notice('green', '📦', t('maybeMatch', { desc: pickText(p.descAr, p.descEn),
+          time: formatDateTime(p.time) }))).join('') +
         '<div class="button-row"><button class="btn btn-green btn-small" onclick="markRecovered(\'' +
         m.date + '\', \'' + m.student.id + '\', \'' + m.item.id + '\')">✅ ' + t('markRecovered') + '</button></div>' +
         '</article>';
@@ -661,6 +712,10 @@ Screens.lostFound = function () {
     html += '<form class="card form" onsubmit="postFound(event)">' +
       '<h4 class="card-title">➕ ' + t('postFound') + '</h4>' +
       photoField() +
+      '<label class="field"><span>🏷️ ' + t('foundKind') + ' ' + t('optional') + '</span>' +
+      '<select id="foundKind"><option value="">—</option>' +
+      getAllItems().map(item => '<option value="' + item.id + '">' + esc(itemName(item)) + '</option>').join('') +
+      '</select></label>' +
       textField('foundAr', t('descAr'), 'ar', true) +
       textField('foundEn', t('descEn'), 'en', true) +
       '<button class="btn btn-primary btn-big" type="submit">📢 ' + t('postFound') + '</button></form>';
@@ -717,9 +772,16 @@ function collectMissing() {
         const record = day[itemId];
         if (!isMissing(record)) return;
         const answers = itemProgress(record);
+        const lastIndex = answers.lastIndexOf('done');
+        const times = record.times || {};
+        // Found posts of the same kind of item, posted on or after that day, that nobody claimed yet
+        const dayStart = new Date(date + 'T00:00:00').getTime();
+        const matches = Store.getFound().filter(p =>
+          p.itemId === itemId && !p.claimedBy && !p.returned && p.time >= dayStart);
         list.push({
           date: date, student: student, item: findItem(itemId),
-          missingIndex: answers.indexOf('missing'), lastIndex: answers.lastIndexOf('done'),
+          missingIndex: answers.indexOf('missing'), lastIndex: lastIndex,
+          lastTime: times[STEPS[lastIndex].key] || null, matches: matches,
         });
       });
     });
@@ -771,6 +833,180 @@ Screens.dashboard = function () {
   });
   html += '</ul><div class="button-row center">' +
     '<button class="btn btn-primary" onclick="go(\'lostFound\')">🔎 ' + t('lostFound') + '</button></div>';
+  return html;
+};
+
+// ===== Timetable, bag weight and homework for one child =====
+Screens.school = function (params) {
+  const students = myStudents();
+  let html = screenTitle('📚', t('schoolDay'));
+  if (!students.length) return html + emptyStudents();
+  const student = students.find(s => s.id === params.sid) || students[0];
+
+  // Which school day: the one chosen, or today, or Sunday at the weekend
+  const todayDay = weekdayOf(today());
+  const day = params.day !== undefined ? Number(params.day) : (SCHOOL_DAYS.includes(todayDay) ? todayDay : 0);
+  const isToday = day === todayDay;
+
+  if (students.length > 1) {
+    html += '<div class="chip-row" role="group" aria-label="' + esc(t('chooseChild')) + '">' +
+      students.map(s => '<button class="chip' + (s.id === student.id ? ' active' : '') + '" aria-pressed="' +
+        (s.id === student.id) + '" onclick="setParams({sid: \'' + s.id + '\'})">' + avatarHtml(s) + ' ' +
+        esc(studentName(s)) + '</button>').join('') + '</div>';
+  }
+  html += '<div class="chip-row" role="group" aria-label="' + esc(t('chooseDay')) + '">' +
+    SCHOOL_DAYS.map(d => '<button class="chip' + (d === day ? ' active' : '') + '" aria-pressed="' + (d === day) +
+      '" onclick="setParams({day: ' + d + '})">' + esc(weekdayName(d)) + (d === todayDay ? ' · ' + t('today') : '') +
+      '</button>').join('') + '</div>';
+
+  if (!student.className) return html + emptyState('🏫', t('noClass'));
+  const subjects = Store.getTimetable(student.className, day).map(id => Store.getSubject(id)).filter(Boolean);
+  const updated = Store.getTimetableUpdated(student.className);
+
+  // Part 1: the timetable
+  html += '<section class="card"><h3 class="card-title">🗓️ ' + esc(t('timetableFor', { c: student.className, day: weekdayName(day) })) + '</h3>';
+  if (!subjects.length) {
+    html += '<p class="hint">' + t('noTimetable') + '</p>';
+  } else {
+    html += '<ul class="item-list">' + subjects.map(sub => '<li class="item-row"><span class="item-icon" aria-hidden="true">' +
+      esc(sub.icon) + '</span><div class="grow"><strong>' + esc(subjectName(sub)) + '</strong>' +
+      '<span class="muted">' + (sub.grams ? esc(t('booksWeigh', { w: kgText(sub.grams) })) : esc(t('noBooks'))) +
+      '</span></div></li>').join('') + '</ul>';
+  }
+  html += '<p class="source">📌 ' + esc(t('sourceTimetable')) +
+    (updated ? ' · ' + esc(t('updatedOn', { date: formatDateTime(updated) })) : '') + '</p></section>';
+
+  // Part 2: the bag weight
+  const itemIds = isToday ? Object.keys(Store.getStudentDay(today(), student.id)) : [];
+  const estimate = estimateBag(student, day, itemIds);
+  const measured = isToday ? Store.getMeasured(today(), student.id) : null;
+  html += '<section class="card"><h3 class="card-title">⚖️ ' + t('bagWeight') + '</h3>' +
+    '<div class="weight-row"><div class="weight-box"><span class="weight-number">' + kgText(estimate.total) + '</span>' +
+    badge('blue', '🧮', t('estimated')) + '</div>' +
+    (measured ? '<div class="weight-box"><span class="weight-number">' + kgText(measured) + '</span>' +
+      badge('green', '⚖️', t('measured')) + '</div>' : '') + '</div>' +
+    '<p class="hint">' + t('estimateHow') + '</p>' +
+    '<details class="breakdown"><summary>' + t('showParts') + '</summary><ul>' +
+    estimate.parts.map(p => '<li><span aria-hidden="true">' + esc(p.icon) + '</span> ' + esc(p.name) + ': ' + kgText(p.grams) + '</li>').join('') +
+    '</ul></details>';
+  if (!isToday) html += '<p class="hint">' + t('itemsOnlyToday') + '</p>';
+  if (measured) {
+    const diff = measured - estimate.total;
+    html += '<p class="hint">' + esc(t(Math.abs(diff) <= 300 ? 'measuredClose' : 'measuredFar',
+      { d: kgText(Math.abs(diff)) })) + '</p>';
+  }
+
+  // The health rule: a bag should be no more than 10% of the child's own weight
+  const heaviest = Math.max(estimate.total, measured || 0);
+  if (student.bodyKg) {
+    const limit = student.bodyKg * 100; // 10% of body weight, in grams
+    html += heaviest > limit
+      ? notice('amber', '⚠️', t('tooHeavy', { limit: kgText(limit) }))
+      : notice('green', '✅', t('weightOk', { limit: kgText(limit) }));
+  }
+
+  if (isToday && currentRole() === 'parent') {
+    html += '<form class="pin-row num-row" onsubmit="saveMeasured(event, \'' + student.id + '\')">' +
+      '<label class="field"><span>⚖️ ' + t('measuredLabel') + '</span>' +
+      '<input id="measuredKg" class="pin-input" type="text" inputmode="decimal" maxlength="5" dir="ltr" value="' +
+      (measured ? measured / 1000 : '') + '"></label>' +
+      '<button class="btn btn-primary btn-small" type="submit">💾 ' + t('save') + '</button></form>' +
+      '<form class="pin-row num-row" onsubmit="saveBodyKg(event, \'' + student.id + '\')">' +
+      '<label class="field"><span>🧒 ' + t('bodyKgLabel') + ' ' + t('optional') + '</span>' +
+      '<input id="bodyKg" class="pin-input" type="text" inputmode="decimal" maxlength="4" dir="ltr" value="' +
+      (student.bodyKg || '') + '"></label>' +
+      '<button class="btn btn-light btn-small" type="submit">💾 ' + t('save') + '</button></form>';
+  }
+  html += '</section>';
+
+  // Part 3: homework and tests for this class, from today on
+  const list = Store.getHomework()
+    .filter(h => h.className === student.className && h.due >= today())
+    .sort((a, b) => a.due.localeCompare(b.due));
+  html += '<section class="card"><h3 class="card-title">📝 ' + t('homeworkTitle') + '</h3>';
+  html += list.length ? '<ul class="item-list">' + list.map(homeworkRow).join('') + '</ul>' : '<p class="hint">' + t('noHomework') + '</p>';
+  html += '<p class="source">📌 ' + esc(t('sourceHomework')) + '</p></section>';
+  return html;
+};
+
+function homeworkRow(h, withRemove) {
+  const subject = Store.getSubject(h.subjectId);
+  return '<li class="item-row"><span class="item-icon" aria-hidden="true">' + esc(subject ? subject.icon : '📘') + '</span>' +
+    '<div class="grow"><strong>' + esc(subject ? subjectName(subject) : '') + '</strong>' +
+    '<p dir="auto">' + esc(pickText(h.textAr, h.textEn)) + '</p>' +
+    '<div class="badges">' + (h.kind === 'test' ? badge('red', '🧪', t('kindTest')) : badge('blue', '📝', t('kindHomework'))) +
+    badge('grey', '📅', t('dueOn', { date: formatDate(h.due) })) +
+    (withRemove === true ? badge('grey', '🏫', h.className) : '') + '</div>' +
+    '<span class="muted">' + esc(t('addedOn', { date: formatDateTime(h.time) })) + '</span></div>' +
+    (withRemove === true ? '<button class="btn btn-light btn-small" onclick="removeHomework(\'' + h.id + '\')">🗑️ ' +
+      t('remove') + '</button>' : '') + '</li>';
+}
+
+// ===== Teachers and admin: homework and tests =====
+Screens.homework = function () {
+  const classes = Store.getClasses();
+  const subjects = Store.getSubjects();
+  let html = screenTitle('📝', t('homeworkTitle')) + '<p class="hint">' + t('homeworkHint') + '</p>';
+  if (!classes.length || !subjects.length) return html + emptyState('🗓️', t('needTimetable'));
+
+  const list = Store.getHomework().slice().sort((a, b) => a.due.localeCompare(b.due));
+  html += list.length ? '<ul class="item-list">' + list.map(h => homeworkRow(h, true)).join('') + '</ul>'
+    : emptyState('📭', t('noHomework'));
+
+  html += '<form class="card form" onsubmit="addHomework(event)"><h3 class="card-title">➕ ' + t('addHomework') + '</h3>' +
+    '<label class="field"><span>🏫 ' + t('className') + '</span><select id="hwClass">' +
+    classes.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></label>' +
+    '<label class="field"><span>📘 ' + t('subject') + '</span><select id="hwSubject">' +
+    subjects.map(sub => '<option value="' + sub.id + '">' + esc(subjectName(sub)) + '</option>').join('') + '</select></label>' +
+    '<fieldset class="field"><legend>' + t('kind') + '</legend><div class="choice-row">' +
+    '<label class="choice"><input type="radio" name="hwKind" value="homework" checked><span>📝 ' + t('kindHomework') + '</span></label>' +
+    '<label class="choice"><input type="radio" name="hwKind" value="test"><span>🧪 ' + t('kindTest') + '</span></label>' +
+    '</div></fieldset>' +
+    '<label class="field"><span>📅 ' + t('dueDate') + '</span><input id="hwDue" type="date" dir="ltr" value="' + makeDateKey(-1) + '"></label>' +
+    textField('hwAr', t('descAr'), 'ar', true) + textField('hwEn', t('descEn'), 'en', true) +
+    '<button class="btn btn-primary btn-big" type="submit">💾 ' + t('save') + '</button></form>';
+  return html;
+};
+
+// ===== Admin: the weekly timetable and the weight of the books =====
+Screens.timetable = function (params) {
+  const classes = Store.getClasses();
+  const subjects = Store.getSubjects();
+  let html = screenTitle('🗓️', t('timetableTitle')) + '<p class="hint">' + t('timetableHint') + '</p>';
+
+  // Book weights
+  html += '<section class="card"><h3 class="card-title">⚖️ ' + t('bookWeights') + '</h3>' +
+    '<p class="hint">' + t('bookWeightsHint') + '</p>' +
+    '<form class="pin-row num-row" onsubmit="saveBagGrams(event)"><label class="field"><span>🎒 ' + t('emptyBag') + ' ' + t('grams') + '</span>' +
+    '<input id="bagGrams" class="pin-input" type="text" inputmode="numeric" maxlength="5" dir="ltr" value="' + Store.getBagGrams() + '"></label>' +
+    '<button class="btn btn-primary btn-small" type="submit">💾 ' + t('save') + '</button></form>';
+  subjects.forEach(function (sub) {
+    html += '<form class="pin-row num-row" onsubmit="saveSubjectGrams(event, \'' + sub.id + '\')">' +
+      '<label class="field"><span>' + esc(sub.icon) + ' ' + esc(subjectName(sub)) + ' ' + t('grams') + '</span>' +
+      '<input id="grams-' + sub.id + '" class="pin-input" type="text" inputmode="numeric" maxlength="5" dir="ltr" value="' + sub.grams + '"></label>' +
+      '<button class="btn btn-primary btn-small" type="submit">💾 ' + t('save') + '</button>' +
+      '<button class="btn btn-light btn-small" type="button" aria-label="' + esc(t('remove')) + '" onclick="removeSubject(\'' + sub.id + '\')">🗑️</button></form>';
+  });
+  html += '<form class="form" onsubmit="addSubject(event)"><h4 class="card-title">➕ ' + t('addSubject') + '</h4>' +
+    textField('subAr', t('nameAr'), 'ar') + textField('subEn', t('nameEn'), 'en') +
+    '<label class="field"><span>⚖️ ' + t('grams') + '</span><input id="subGrams" class="pin-input" type="text" inputmode="numeric" maxlength="5" dir="ltr"></label>' +
+    '<button class="btn btn-primary" type="submit">💾 ' + t('save') + '</button></form></section>';
+
+  // The week, class by class
+  if (!classes.length) return html + emptyState('🏫', t('noClasses'));
+  const className = classes.includes(params.c) ? params.c : classes[0];
+  html += '<div class="chip-row" role="group" aria-label="' + esc(t('className')) + '">' +
+    classes.map(c => '<button class="chip' + (c === className ? ' active' : '') + '" aria-pressed="' + (c === className) +
+      '" onclick="setParams({c: \'' + esc(c) + '\'})">🏫 ' + esc(c) + '</button>').join('') + '</div>';
+  SCHOOL_DAYS.forEach(function (day) {
+    const chosen = Store.getTimetable(className, day);
+    html += '<section class="card"><h3 class="card-title">' + esc(weekdayName(day)) + '</h3><div class="chip-row">' +
+      subjects.map(sub => '<button class="chip' + (chosen.includes(sub.id) ? ' active' : '') + '" aria-pressed="' +
+        chosen.includes(sub.id) + '" onclick="toggleLesson(\'' + esc(className) + '\', ' + day + ', \'' + sub.id + '\')">' +
+        esc(sub.icon) + ' ' + esc(subjectName(sub)) + '</button>').join('') + '</div></section>';
+  });
+  const updated = Store.getTimetableUpdated(className);
+  if (updated) html += '<p class="source">' + esc(t('updatedOn', { date: formatDateTime(updated) })) + '</p>';
   return html;
 };
 
@@ -1301,7 +1537,11 @@ function postFound(event) {
   const descAr = boxValue('foundAr');
   const descEn = boxValue('foundEn');
   if (!descAr && !descEn) { toast(t('descNeeded'), 'warn'); return; }
-  if (!Store.addFound({ photo: state.photo, descAr: descAr, descEn: descEn })) { toast(t('saveFailed'), 'warn'); return; }
+  const kind = boxValue('foundKind');
+  const icon = kind ? findItem(kind).icon : undefined;
+  if (!Store.addFound({ photo: state.photo, descAr: descAr, descEn: descEn, itemId: kind || null, icon: icon })) {
+    toast(t('saveFailed'), 'warn'); return;
+  }
   state.photo = null;
   toast(t('posted'), 'good');
   render(false);
@@ -1328,6 +1568,104 @@ function returnFound(foundId) {
   Store.returnFound(foundId);
   toast(t('returnedDone'), 'good');
   render(false);
+}
+
+// "1.5" or "١٫٥" -> 1.5 (or 0 if it is not a number)
+function readNumber(text) {
+  const n = parseFloat(toWesternDigits(String(text)).replace('٫', '.').replace(',', '.'));
+  return isFinite(n) && n > 0 ? n : 0;
+}
+
+function keepTypingAndRender() {
+  const typed = rememberForm();
+  render(false);
+  restoreForm(typed);
+}
+
+function saveMeasured(event, studentId) {
+  event.preventDefault();
+  const kg = readNumber(boxValue('measuredKg'));
+  if (boxValue('measuredKg') && (!kg || kg > 30)) { toast(t('numberInvalid'), 'warn'); return; }
+  Store.setMeasured(today(), studentId, Math.round(kg * 1000));
+  toast(t('saved'), 'good');
+  render(false);
+}
+
+function saveBodyKg(event, studentId) {
+  event.preventDefault();
+  const kg = readNumber(boxValue('bodyKg'));
+  if (boxValue('bodyKg') && (!kg || kg > 150)) { toast(t('numberInvalid'), 'warn'); return; }
+  Store.setStudentBodyKg(studentId, kg);
+  toast(t('saved'), 'good');
+  render(false);
+}
+
+function saveBagGrams(event) {
+  event.preventDefault();
+  const grams = Math.round(readNumber(boxValue('bagGrams')));
+  if (!grams || grams > 5000) { toast(t('numberInvalid'), 'warn'); return; }
+  Store.setBagGrams(grams);
+  toast(t('saved'), 'good');
+  keepTypingAndRender();
+}
+
+function saveSubjectGrams(event, subjectId) {
+  event.preventDefault();
+  const text = boxValue('grams-' + subjectId);
+  const grams = Math.round(readNumber(text));
+  if ((text !== '0' && !grams) || grams > 5000) { toast(t('numberInvalid'), 'warn'); return; }
+  Store.setSubjectGrams(subjectId, grams);
+  toast(t('saved'), 'good');
+  keepTypingAndRender();
+}
+
+function addSubject(event) {
+  event.preventDefault();
+  const ar = boxValue('subAr'), en = boxValue('subEn');
+  if (!ar && !en) { toast(t('nameNeeded'), 'warn'); return; }
+  const grams = Math.round(readNumber(boxValue('subGrams')));
+  if (grams > 5000) { toast(t('numberInvalid'), 'warn'); return; }
+  Store.addSubject({ ar: ar, en: en, grams: grams });
+  toast(t('saved'), 'good');
+  render(false);
+}
+
+function removeSubject(subjectId) {
+  const subject = Store.getSubject(subjectId);
+  if (!subject) return;
+  askConfirm(t('removeItemConfirm', { name: subjectName(subject) }), t('yesDelete'), function () {
+    Store.removeSubject(subjectId);
+    toast(t('removed'), 'good');
+    render(false);
+  });
+}
+
+function toggleLesson(className, day, subjectId) {
+  const lessons = Store.getTimetable(className, day);
+  const at = lessons.indexOf(subjectId);
+  if (at >= 0) lessons.splice(at, 1); else lessons.push(subjectId);
+  Store.setTimetable(className, day, lessons);
+  keepTypingAndRender();
+}
+
+function addHomework(event) {
+  event.preventDefault();
+  const textAr = boxValue('hwAr'), textEn = boxValue('hwEn');
+  if (!textAr && !textEn) { toast(t('descNeeded'), 'warn'); return; }
+  const due = boxValue('hwDue');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) { toast(t('dateNeeded'), 'warn'); return; }
+  Store.addHomework({ className: boxValue('hwClass'), subjectId: boxValue('hwSubject'),
+    kind: checkedValue('hwKind') || 'homework', due: due, textAr: textAr, textEn: textEn });
+  toast(t('saved'), 'good');
+  render(false);
+}
+
+function removeHomework(id) {
+  askConfirm(t('removeHomeworkConfirm'), t('yesDelete'), function () {
+    Store.removeHomework(id);
+    toast(t('removed'), 'good');
+    render(false);
+  });
 }
 
 function markRecovered(date, studentId, itemId) {

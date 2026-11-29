@@ -47,6 +47,56 @@ The secret Gemini key is never in this website: the app asks a small server
 | A question in **English** | First answered in Arabic ❌, so we fixed the server; now it answers in English | 🛠️ ✅ |
 | Another website tried to use the assistant | Refused | ✅ |
 
+**🆕 After the judges' feedback (WAICY):** the judges asked us to explain five things, so we built them into the app:
+
+1. **Tracking a lost item.** Every checkpoint now saves *the time* it happened. A missing item shows
+   where and when it was last confirmed (for example "School entry · 7:10"), a hint about **where to look**
+   (never reached school → home or car; did not leave school → classroom or playground;
+   did not reach home → bus or car), and a **possible match** when a teacher posts the same kind of item
+   on the found board. This is how the app tracks: through the people at the checkpoints. There is no GPS in the bag.
+2. **Bag weight: estimate or real?** Both, and the app always says which one. The admin weighs each subject's
+   books once and types the weights in. The app adds up today's lessons + the empty bag + the items chosen in the
+   morning, and shows it as **🧮 Estimate**. There is no weight sensor. A parent can also type the weight from a
+   scale at home, shown as **⚖️ Measured**, and the app compares the two. If the child's own weight is typed in,
+   it checks the health rule: a bag should be **no more than 10% of the child's weight**.
+3. **Voice privacy.** Tap 🎤 to ask with your voice. The microphone only works **after you tap**, stops by itself
+   after one sentence, and **never listens all the time**. The first time, a message explains that the browser
+   turns the voice into text (it may use a Google or Apple service) and that **only the text** is sent to our server.
+   We never record or keep voices. Answers to spoken questions are read aloud on the device (good for children who
+   cannot see the screen well). *Next step:* a wake word ("Hey Muadh") that works **on the device**, so no sound
+   leaves it until the wake word is heard.
+4. **Dialects and noise.** The assistant is told that questions may come in any Arabic dialect, or from voice typing
+   with mistakes. Our tests are in the table below.
+5. **Homework, tests and timetable: from where?** We do **not** copy them from school websites (that needs the
+   school's permission and a login). The **teacher types them into the app**, and every screen shows the
+   **source** and the **last update time**, so parents know the information is trusted.
+
+*Dialect tests* (real questions to the live assistant, as the Ahmed family, 29 Nov 2026):
+
+| Dialect / kind | Question | Answer | Result |
+|---|---|---|---|
+| Najdi | وش اللي ضايع اليوم عند عمر؟ | The jacket, missing at school exit | ✅ |
+| Hijazi | إيش الحاجة اللي ضاعت لعمر النهارده؟ | The jacket | ✅ |
+| Gulf | شنو الشي اللي ضاع لعمر اليوم؟ | The jacket | ✅ |
+| Egyptian | هو عمر ضيّع إيه النهارده؟ | The jacket, and a navy jacket on the found board | ✅ |
+| Levantine | شو الغرض اللي ضيعو عمر اليوم؟ | The jacket | ✅ |
+| Voice-typing mistakes (no hamza, no question mark) | وش اغراض عمر المفقوده اليوم | The jacket | ✅ |
+| Broken sentence (like in a noisy room) | عمر الجاكيت وين اخر مره | Last confirmed at school entry, 7:10, and the found-board match | ✅ |
+| Timetable | وش حصص سارة بكره؟ | Arabic, English, Maths, Art (correct for Monday) | ✅ |
+| Bag weight | كم وزن شنطة سارة اليوم؟ | First it did not say "estimate" ❌, so we added a rule; now: "about 3.62 kg, an estimate from the registered book weights, not measured on a scale" | 🛠️ ✅ |
+| Homework | عندهم اختبار هالأسبوع؟ | Science short test on Wednesday | ✅ |
+| English | what did omar lose today | His jacket, missing at school exit (12:30), last confirmed at entry (7:10) | ✅ |
+| Outside the app | وش عاصمة فرنسا؟ | Politely refused | ✅ |
+
+*Noise tests with a real microphone* (Muadh does these by speaking, because noise cannot be tested by typing):
+
+| Test | Where | Result |
+|---|---|---|
+| Quiet room, Najdi | home | not tested yet |
+| TV on in the background | home | not tested yet |
+| School playground / break time | school | not tested yet |
+| Another family member asks in a different dialect | home | not tested yet |
+
 **PINs (secret numbers):** every role needs a 4-digit PIN: each family, the entry teacher,
 the exit teacher and the **System admin**. The admin adds families, sets every PIN, and
 manages students and items. The first admin PIN is **1234**, so please change it.
@@ -127,6 +177,52 @@ Data is saved only in this browser on this device. Use fake names only.
 | «وش المفقود اليوم؟» | جاكيت عمر، وهذا صحيح | ✅ |
 | سؤال **بالإنجليزي** | أجاب بالعربي أولًا ❌، فأصلحنا الخادم، والآن يجيب بالإنجليزي | 🛠️ ✅ |
 | موقع آخر حاول استخدام المساعد | مرفوض | ✅ |
+
+**🆕 بعد ملاحظات المحكّمين (WAICY):** طلب المحكّمون توضيح خمسة أشياء، فأضفناها إلى التطبيق:
+
+1. **تتبّع الغرض الضائع.** كل محطة تحفظ الآن *وقت* التأكيد. الغرض المفقود يُظهر أين ومتى تأكّدنا منه آخر مرة
+   (مثل «دخول المدرسة · 7:10 ص»)، ونصيحة **أين تبحث** (لم يصل المدرسة ← البيت أو السيارة،
+   لم يخرج من المدرسة ← الفصل أو الملعب، لم يصل البيت ← الباص أو السيارة)، و**تطابقًا محتملًا** إذا نشر
+   معلّم غرضًا من النوع نفسه في لوحة الموجودات. التتبّع يتم عن طريق الأشخاص في المحطات، ولا يوجد GPS في الشنطة.
+2. **وزن الشنطة: تقديري أم حقيقي؟** الاثنان، والتطبيق يكتب دائمًا أيّهما. المدير يزن كتب كل مادة مرة واحدة
+   ويكتب الوزن. التطبيق يجمع كتب حصص اليوم + الشنطة الفارغة + الأغراض المختارة صباحًا ويعرضه كـ
+   **🧮 تقديري**. لا يوجد حساس وزن. ويستطيع وليّ الأمر كتابة الوزن من ميزان البيت فيظهر كـ **⚖️ مقاس فعليًا**،
+   ويقارن التطبيق بينهما. وإذا كُتب وزن الطالب، يتأكّد من القاعدة الصحية: الشنطة **لا تزيد عن 10٪ من وزن الطالب**.
+3. **خصوصية الصوت.** اضغط 🎤 لتسأل بصوتك. الميكروفون يعمل **فقط بعد الضغط**، ويتوقف وحده بعد جملة واحدة،
+   و**لا يستمع طوال الوقت**. في أول مرة تظهر رسالة تشرح أن المتصفح يحوّل الصوت إلى نص (قد يستخدم خدمة Google
+   أو Apple)، وأن **النص فقط** يُرسل إلى خادمنا. لا نسجّل الصوت ولا نحفظه. وإجابة السؤال الصوتي تُقرأ بصوت على
+   الجهاز (مفيد للطلاب الذين لا يرون الشاشة جيدًا). *الخطوة القادمة:* كلمة تنبيه («يا معاذ») تعمل **على الجهاز نفسه**،
+   فلا يخرج أي صوت قبل سماع كلمة التنبيه.
+4. **اللهجات والضوضاء.** أخبرنا المساعد أن الأسئلة قد تأتي بأي لهجة عربية، أو من الكتابة بالصوت مع أخطاء.
+   اختباراتنا في الجدول بالأسفل.
+5. **الواجبات والاختبارات والجدول: من أين؟** **لا** ننسخها من مواقع المدارس (هذا يحتاج إذن المدرسة وتسجيل دخول).
+   **المعلّم يكتبها في التطبيق بنفسه**، وكل شاشة تُظهر **المصدر** و**وقت آخر تحديث**، فيعرف الأهل أن المعلومة موثوقة.
+
+*اختبارات اللهجات* (أسئلة حقيقية للمساعد المنشور، بحساب عائلة أحمد، 29 نوفمبر 2026):
+
+| اللهجة / النوع | السؤال | الإجابة | النتيجة |
+|---|---|---|---|
+| نجدية | وش اللي ضايع اليوم عند عمر؟ | الجاكيت، مفقود عند خروج المدرسة | ✅ |
+| حجازية | إيش الحاجة اللي ضاعت لعمر النهارده؟ | الجاكيت | ✅ |
+| خليجية | شنو الشي اللي ضاع لعمر اليوم؟ | الجاكيت | ✅ |
+| مصرية | هو عمر ضيّع إيه النهارده؟ | الجاكيت، وجاكيت كحلي في لوحة الموجودات | ✅ |
+| شامية | شو الغرض اللي ضيعو عمر اليوم؟ | الجاكيت | ✅ |
+| أخطاء الكتابة بالصوت (بدون همزة وعلامة سؤال) | وش اغراض عمر المفقوده اليوم | الجاكيت | ✅ |
+| جملة مقطّعة (مثل غرفة فيها ضجيج) | عمر الجاكيت وين اخر مره | آخر تأكيد عند دخول المدرسة 7:10، مع التطابق في لوحة الموجودات | ✅ |
+| الجدول | وش حصص سارة بكره؟ | لغتي، الإنجليزي، الرياضيات، الفنية (صحيح ليوم الاثنين) | ✅ |
+| وزن الشنطة | كم وزن شنطة سارة اليوم؟ | في البداية لم يقل «تقديري» ❌، فأضفنا قاعدة، والآن: «حوالي 3.62 كجم، وهو تقدير من أوزان الكتب المسجّلة ولم يُقَس بالميزان» | 🛠️ ✅ |
+| الواجبات | عندهم اختبار هالأسبوع؟ | اختبار قصير في العلوم يوم الأربعاء | ✅ |
+| الإنجليزية | what did omar lose today | الجاكيت، مفقود عند الخروج (12:30) وآخر تأكيد عند الدخول (7:10) | ✅ |
+| خارج التطبيق | وش عاصمة فرنسا؟ | اعتذر بأدب | ✅ |
+
+*اختبارات الضوضاء بميكروفون حقيقي* (يجريها معاذ بصوته، لأن الضوضاء لا تُختبر بالكتابة):
+
+| الاختبار | المكان | النتيجة |
+|---|---|---|
+| غرفة هادئة، لهجة نجدية | البيت | لم يُختبر بعد |
+| التلفزيون يعمل في الخلفية | البيت | لم يُختبر بعد |
+| ساحة المدرسة وقت الفسحة | المدرسة | لم يُختبر بعد |
+| فرد آخر من العائلة يسأل بلهجة مختلفة | البيت | لم يُختبر بعد |
 
 **الأرقام السرية:** كل دور يحتاج رقمًا سريًا من 4 أرقام: كل عائلة، ومعلّم الدخول،
 ومعلّم الخروج، و**مدير النظام**. المدير يضيف العائلات ويجهّز كل الأرقام السرية،

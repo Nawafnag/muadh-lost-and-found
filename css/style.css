@@ -554,3 +554,38 @@ body { padding-block-end: 84px; } /* room so the round button never covers the p
     width: 400px; max-height: 70vh; border-radius: 24px;
   }
 }
+
+/* ---------- Times on the track, where to look, sources ---------- */
+.track-time { display: block; font-size: 0.8rem; color: var(--muted); direction: ltr; }
+.look-here { margin-block: 8px 4px; font-weight: 500; color: var(--text); }
+.source {
+  margin-block: 10px 0; padding: 8px 12px; border-radius: 12px;
+  background: var(--grey-bg); color: var(--muted); font-size: 0.9rem;
+}
+.card .notice { margin-block: 8px 0; }
+
+/* ---------- Bag weight ---------- */
+.weight-row { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 8px; }
+.weight-box {
+  flex: 1 1 140px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 12px 14px; border: 2px solid var(--line); border-radius: 16px;
+}
+.weight-number { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.breakdown { margin-block: 6px 10px; }
+.breakdown summary { cursor: pointer; font-weight: 700; color: var(--primary-dark); min-height: 32px; }
+.breakdown ul { margin: 6px 0 0; padding-inline-start: 20px; }
+.card .pin-row { margin-block-start: 10px; }
+
+/* ---------- Voice ---------- */
+.mic-btn { min-width: 52px; font-size: 1.3rem; padding-inline: 10px; }
+.listening {
+  align-self: center; margin: 6px 0; padding: 6px 14px; border-radius: 999px;
+  background: var(--red-bg); color: var(--red); font-weight: 700;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .listening { animation: none; } }
+.read-aloud { display: flex; align-items: center; gap: 6px; margin-block: 8px 0; font-size: 0.95rem; cursor: pointer; }
+.read-aloud input { width: 20px; height: 20px; }
+.num-row .field { min-width: 110px; }
+.num-row .pin-input { letter-spacing: normal; font-size: 1.2rem; }

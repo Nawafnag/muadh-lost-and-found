@@ -24,6 +24,13 @@ function chatMessages() {
 
 // ----- 1. The data summary for Gemini (in English, names in both languages) -----
 const STEP_NAMES = ['home morning (packed)', 'school entry', 'school exit', 'home afternoon'];
+const EN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// "07:10" (24-hour clock, for the assistant)
+function clock(milliseconds) {
+  const d = new Date(milliseconds);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
 
 function assistantContext() {
   const students = myStudents();
@@ -51,7 +58,11 @@ function assistantContext() {
       itemIds.forEach(function (itemId) {
         const item = findItem(itemId);
         const steps = itemProgress(day[itemId]).map((a, i) => STEP_NAMES[i] + '=' + a).join(', ');
+        const times = day[itemId].times || {};
+        const when = STEPS.map((step, i) => times[step.key] ? STEP_NAMES[i] + ' at ' + clock(times[step.key]) : '')
+          .filter(Boolean).join(', ');
         lines.push('  * ' + item.en + ' / ' + item.ar + ': ' + steps +
+          (when ? ' [times: ' + when + ']' : '') +
           (day[itemId].recovered ? ' (found again later)' : ''));
       });
     });
@@ -68,9 +79,110 @@ function assistantContext() {
     lines.push('- ' + (p.descEn || p.descAr) + ' (found ' + new Date(p.time).toISOString().slice(0, 10) + ', ' + status + ')');
   });
 
+  // Timetable, bag weight and homework, typed in by the school (the trusted source)
+  const todayDay = weekdayOf(today());
+  lines.push('', 'School timetable (typed in by the school admin; school days are Sunday to Thursday):');
+  Array.from(new Set(students.map(s => s.className).filter(Boolean))).forEach(function (c) {
+    SCHOOL_DAYS.forEach(function (d) {
+      const names = Store.getTimetable(c, d).map(id => Store.getSubject(id)).filter(Boolean)
+        .map(sub => sub.en + ' / ' + sub.ar + ' (books ' + sub.grams + ' g)');
+      lines.push('- class ' + c + ', ' + EN_DAYS[d] + (d === todayDay ? ' (today)' : '') + ': ' + (names.join('; ') || 'nothing entered'));
+    });
+  });
+  lines.push('', 'Bag weight today (ESTIMATE from registered weights of books, empty bag and chosen items; there is NO weight sensor):');
+  students.forEach(function (s) {
+    if (!s.className) return;
+    const estimate = estimateBag(s, todayDay, Object.keys(Store.getStudentDay(today(), s.id)));
+    const measured = Store.getMeasured(today(), s.id);
+    lines.push('- ' + s.nameEn + ': about ' + (estimate.total / 1000).toFixed(2) + ' kg' +
+      (measured ? ', measured on a home scale: ' + (measured / 1000).toFixed(2) + ' kg' : '') +
+      (s.bodyKg ? ', limit (10% of body weight): ' + (s.bodyKg / 10).toFixed(1) + ' kg' : ''));
+  });
+  lines.push('', 'Homework and tests (typed in by the teacher), due from today on:');
+  const classes = students.map(s => s.className);
+  const homework = Store.getHomework().filter(h => classes.includes(h.className) && h.due >= today());
+  if (!homework.length) lines.push('- none');
+  homework.forEach(function (h) {
+    const sub = Store.getSubject(h.subjectId);
+    lines.push('- class ' + h.className + ', ' + h.kind + ', ' + (sub ? sub.en + ' / ' + sub.ar : '?') +
+      ', due ' + h.due + ' (' + EN_DAYS[weekdayOf(h.due)] + '): ' + (h.textEn || '') + ' / ' + (h.textAr || ''));
+  });
+
   lines.push('', 'Meaning: done = confirmed, missing = not there at that checkpoint, ' +
     'pending = waiting for that check now, future = not reached yet.');
   return lines.join('\n');
+}
+
+// ----- Voice: push to talk (never always listening) -----
+// The browser turns speech into text. Only the TEXT goes to our server.
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const VOICE_OK_KEY = 'muadh-voice-privacy-ok';
+const voice = { listening: false, rec: null, heard: '', error: '', readAloud: false };
+
+function micButton() {
+  if (!SpeechRec) return ''; // this browser cannot turn speech into text
+  return '<button class="btn ' + (voice.listening ? 'btn-danger' : 'btn-light') + ' mic-btn" type="button" onclick="pressMic()"' +
+    ' aria-pressed="' + voice.listening + '" aria-label="' + esc(t(voice.listening ? 'micStop' : 'micStart')) + '"' +
+    (chat.busy ? ' disabled' : '') + '>' + (voice.listening ? '⏹️' : '🎤') + '</button>';
+}
+
+function pressMic() {
+  if (voice.listening) { if (voice.rec) voice.rec.stop(); return; }
+  let agreed = false;
+  try { agreed = localStorage.getItem(VOICE_OK_KEY) === '1'; } catch (e) { /* private window */ }
+  if (agreed) { listen(); return; }
+  // The first time: explain what happens to the voice
+  openDialog('<h3 id="dialogTitle" class="dialog-text">' + esc(t('voicePrivacyTitle')) + '</h3>' +
+    '<p class="hint">' + esc(t('voicePrivacyText')) + '</p>' +
+    '<div class="dialog-buttons"><button class="btn btn-primary" onclick="agreeVoice()">🎤 ' + esc(t('voiceAgree')) + '</button>' +
+    '<button class="btn btn-light" onclick="closeDialog()">' + esc(t('cancel')) + '</button></div>');
+}
+
+function agreeVoice() {
+  try { localStorage.setItem(VOICE_OK_KEY, '1'); } catch (e) { /* it will just ask again next time */ }
+  closeDialog();
+  listen();
+}
+
+function listen() {
+  const rec = new SpeechRec();
+  rec.lang = currentLang === 'ar' ? 'ar-SA' : 'en-US';
+  rec.interimResults = false;
+  rec.continuous = false;      // one sentence, then it stops by itself
+  rec.maxAlternatives = 1;
+  voice.heard = ''; voice.error = '';
+  rec.onresult = function (event) { voice.heard = event.results[0][0].transcript; };
+  rec.onerror = function (event) { voice.error = event.error; };
+  rec.onend = function () {
+    voice.listening = false;
+    voice.rec = null;
+    if (voice.heard) {
+      askAssistant(voice.heard, true);
+    } else {
+      if (voice.error && voice.error !== 'aborted') {
+        toast(t(voice.error === 'not-allowed' || voice.error === 'service-not-allowed' ? 'micDenied' : 'micError'), 'warn');
+      }
+      redrawChat();
+    }
+  };
+  voice.listening = true;
+  voice.rec = rec;
+  try { rec.start(); } catch (e) { voice.listening = false; voice.rec = null; toast(t('micError'), 'warn'); }
+  redrawChat();
+}
+
+// Read an answer aloud. The voice is made on this device by the browser.
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const line = new SpeechSynthesisUtterance(text);
+  line.lang = /[\u0600-\u06FF]/.test(text) ? 'ar-SA' : 'en-US';
+  window.speechSynthesis.speak(line);
+}
+
+function toggleReadAloud(box) {
+  voice.readAloud = box.checked;
+  if (!voice.readAloud && window.speechSynthesis) window.speechSynthesis.cancel();
 }
 
 // ----- 2. The floating chat (on every screen, after logging in) -----
@@ -93,6 +205,8 @@ function openChat() {
 }
 
 function closeChat() {
+  if (voice.rec) voice.rec.abort();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
   chatOpen = false;
   updateChatUi();
   document.getElementById('chatFab').focus();
@@ -136,14 +250,17 @@ function drawChat() {
     html += '<div class="bubble bubble-bot"><span aria-hidden="true" class="bubble-who">🤖</span>' +
       '<p class="muted">' + esc(t('thinking')) + '</p></div>';
   }
+  if (voice.listening) html += '<p class="listening" role="status">' + esc(t('listening')) + '</p>';
   html += '</div>';
 
-  html += '<form class="chat-form" onsubmit="sendQuestion(event)">' +
+  html += '<form class="chat-form" onsubmit="sendQuestion(event)">' + micButton() +
     '<label class="sr-only" for="askBox">' + esc(t('askLabel')) + '</label>' +
     '<input id="askBox" class="pin-input chat-input" type="text" maxlength="300" autocomplete="off" dir="auto" ' +
     'placeholder="' + esc(t('askPlaceholder')) + '"' + (chat.busy ? ' disabled' : '') + '>' +
     '<button class="btn btn-primary" type="submit"' + (chat.busy ? ' disabled' : '') + '>' + esc(t('send')) + '</button>' +
     '</form>' +
+    (window.speechSynthesis ? '<label class="read-aloud"><input type="checkbox" onchange="toggleReadAloud(this)"' +
+      (voice.readAloud ? ' checked' : '') + '> 🔊 ' + esc(t('readAloud')) + '</label>' : '') +
     '<div class="row-between chat-foot"><p class="muted chat-note">ℹ️ ' + esc(t('assistantNote')) + '</p>' +
     (messages.length && !chat.busy ? '<button class="btn btn-light btn-small" type="button" onclick="clearChat()">🧹 ' +
       esc(t('clearChat')) + '</button>' : '') + '</div>';
@@ -189,7 +306,7 @@ document.addEventListener('keydown', function (event) {
 updateChatUi();
 
 // ----- 3. Asking Gemini (through our server) -----
-async function askAssistant(question) {
+async function askAssistant(question, byVoice) {
   question = String(question || '').trim();
   if (!question || chat.busy) return;
   const messages = chatMessages();
@@ -226,5 +343,7 @@ async function askAssistant(question) {
   if (chat.owner !== owner) return;
   messages.push({ from: 'bot', text: answer, error: failed });
   chat.busy = false;
+  // A spoken question gets a spoken answer (helpful for children who cannot see the screen well)
+  if (byVoice || voice.readAloud) speak(answer);
   redrawChat();
 }
